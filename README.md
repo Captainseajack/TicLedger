@@ -172,13 +172,38 @@ It has no dependency on either simulation and can analyze compatible experimenta
 
 ## Development status
 
-Version 0.2.0 development prototype.
 
-Version 0.1 received conditional independent qualification using historical Particut evidence.
+## Development status
 
-Version 0.2 addresses the identified recovery, numerical precision, and report verbosity deficiencies. Independent requalification and producer integration remain pending.
+Version 0.2.0.
+
+ExperimentLedger has passed independent qualification using
+historical Particut benchmark measurements and watchdog evidence.
+
+Qualification verified:
+
+- Reproduction of historical performance comparisons.
+- Exact decimal scientific gate evaluation.
+- Intervention reason preservation.
+- Missing artifact detection.
+- Compact reporting and targeted attempt inspection.
+
+The automated test suite contains 97 tests:
+96 passed, one skipped, and zero failed.
+
+ExperimentLedger has been accepted for trusted local
+experimental records.
+
+The first external result producer has been implemented
+and passed offline integration testing. Live integration
+qualification remains pending.
+
+Broader platform compatibility, comprehensive filesystem
+security, and actual AI token and credit savings remain
+unqualified.
 
 See [CHANGELOG.md](CHANGELOG.md) for development history.
+
 
 ## License
 

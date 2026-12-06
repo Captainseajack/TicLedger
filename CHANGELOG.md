@@ -41,9 +41,20 @@ All notable changes to ExperimentLedger will be documented here.
 - Reduced compact output from 812 to 683 bytes on the synthetic example collection.
 - Compact output was approximately 65% smaller than Markdown and 84% smaller than JSON for that collection.
 
+### Independent qualification
+
+- Accepted for trusted local experimental records.
+- Reproduced historical benchmark comparisons.
+- Verified correction of previously identified numerical
+  precision defects.
+- Verified recovery of recorded watchdog intervention causes.
+- Historical five-attempt compact report was approximately
+  54% smaller than Markdown and 74% smaller than JSON.
+- First external result producer passed offline integration
+  qualification.
+
 ### Known limitations
 
-- Independent v0.2 qualification remains pending.
 - Actual producer integration remains pending.
 - External symbolic link containment testing was skipped.
 - Token and credit savings have not been independently established.
