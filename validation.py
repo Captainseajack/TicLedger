@@ -1,7 +1,7 @@
 
 import json
 import math
-
+from evidence import validate_evidence_fields
 
 def is_finite_number(value):
     if type(value) not in (int, float):
@@ -102,6 +102,8 @@ def validate_result(result):
 
     for gate in result.get("gates", []):
         validate_gate(gate)
+
+    validate_evidence_fields(result)
 
 
 def validate_batch(batch):

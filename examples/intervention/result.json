@@ -1,0 +1,21 @@
+
+{
+    "schema": 1,
+    "run_id": "experiment-003",
+    "recipe": "throughput-test",
+    "comparison_key": "fixture-a",
+    "treatment": "candidate",
+    "execution": "intervened",
+    "evidence": "partial",
+    "reason": "Sustained private growth projects job limit within three seconds",
+    "artifacts": [
+        {
+            "kind": "outcome",
+            "path": "outcome.txt"
+        },
+        {
+            "kind": "telemetry",
+            "path": "sensors.jsonl"
+        }
+    ]
+}

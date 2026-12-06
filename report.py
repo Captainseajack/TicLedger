@@ -8,7 +8,7 @@ from statistics import median
 
 from validation import validate_result, load_json, is_finite_number
 from assessment import assess_attempt
-
+from evidence import resolve_artifacts
 
 
 def checked_metric(value):
@@ -185,29 +185,57 @@ def format_percentage(value):
     return f"{value:+.2f}%"
 
 
-def print_result(result):
-    print("Experiment:", result["run_id"])
-    print("Recipe:", result["recipe"])
-    print("Treatment:", result["treatment"])
-    print("Execution:", result["execution"])
-    print("Evidence:", result["evidence"])
 
-    tps = calculate_tps(result.get("batches", []))
-    p95 = calculate_p95(result.get("render_frame_ms", []))
+def print_result(attempt):
+    print("Experiment:", attempt["run_id"])
+    print("Recipe:", attempt["recipe"])
+    print("Treatment:", attempt["treatment"])
+    print("Execution:", attempt["execution"])
+    print("Evidence:", attempt["evidence"])
 
-    print("Throughput:", format_metric(tps), "steps/s")
-    print("P95 frame time:", format_metric(p95), "ms")
+    print(
+        "Throughput:",
+        format_metric(attempt["tps"]),
+        "steps/s"
+    )
 
-    for gate in result.get("gates", []):
-        passed = evaluate_gate(gate)
-        verdict = "PASS" if passed else "FAIL"
+    print(
+        "P95 frame time:",
+        format_metric(attempt["p95_ms"]),
+        "ms"
+    )
 
+    for gate in attempt["gates"]:
         print("Gate:", gate["name"])
         print("  Observed:", gate["value"], gate["unit"])
         print("  Limit:", gate["operator"], gate["limit"])
-        print("  Verdict:", verdict)
+        print("  Verdict:", gate["verdict"].upper())
+
+    print("Scientific verdict:", attempt["scientific_verdict"])
+
+    if attempt["reason"] is not None:
+        print("Outcome reason:", attempt["reason"])
+
+    for artifact in attempt["artifacts"]:
+        status = (
+            "available"
+            if artifact["available"]
+            else "missing"
+        )
+
+        print(
+            f"Artifact ({artifact['kind']}): "
+            f"{artifact['path']} [{status}]"
+        )
+
+    for issue in attempt["issues"]:
+        print("Issue:", issue)
+
+    for measurement in attempt["unavailable_measurements"]:
+        print("Unavailable:", measurement)
 
     print("-" * 40)
+
 
 
 def print_comparisons(comparisons):
@@ -292,7 +320,9 @@ def build_report(results, comparisons):
             "p95_ms": calculate_p95(
                 result.get("render_frame_ms", [])
             ),
-            "gates": gates
+            "gates": gates,
+            "reason": result.get("reason"),
+            "artifacts": result.get("artifacts", [])
         }
 
         assessment = assess_attempt(attempt)
@@ -305,7 +335,9 @@ def build_report(results, comparisons):
         if assessment["requires_review"]:
             review.append({
                 "run_id": attempt["run_id"],
-                "issues": assessment["issues"]
+                "issues": assessment["issues"],
+                "reason": attempt["reason"],
+                "artifacts": attempt["artifacts"]
             })
 
         attempts.append(attempt)
@@ -425,9 +457,29 @@ def render_markdown(report):
 
     for attempt in report["attempts"]:
         run_id = markdown_text(attempt["run_id"])
+
         lines.append(f"### {run_id}")
 
+        if attempt["reason"] is not None:
+            reason = markdown_text(attempt["reason"])
+            lines.append(f"- Outcome reason: {reason}")
+
+        for artifact in attempt["artifacts"]:
+            kind = markdown_text(artifact["kind"])
+            path = markdown_text(artifact["path"])
+
+            status = (
+                "available"
+                if artifact["available"]
+                else "missing"
+            )
+
+            lines.append(
+                f"- Artifact ({kind}): {path} [{status}]"
+            )
+
         if not attempt["gates"]:
+
             lines.append("No recorded gates. Verdict unknown.")
 
         for gate in attempt["gates"]:
@@ -538,6 +590,13 @@ def load_results(results_directory):
                 result = load_json(source)
 
             validate_result(result)
+
+            result["artifacts"] = resolve_artifacts(
+                result.get("artifacts", []),
+                resolved.parent,
+                root
+            )
+
             results.append(result)
 
         except (OSError, ValueError) as error:
@@ -596,10 +655,15 @@ def main(argv=None):
             print(render_markdown(report))
 
         else:
-            for result in results:
-                print_result(result)
+            for attempt in report["attempts"]:
+                print_result(attempt)
 
-            print_comparisons(comparisons)
+            print_comparisons(report["comparisons"])
+
+            print(
+                "Attempts requiring review:",
+                report["summary"]["attempts_requiring_review"]
+            )
 
     except (OSError, ValueError, OverflowError) as error:
         print(f"Error: {error}", file=sys.stderr)

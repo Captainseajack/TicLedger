@@ -1,0 +1,5 @@
+Synthetic watchdog intervention example.
+
+Reason: Sustained private growth projects job limit within three seconds.
+
+This is a demonstration fixture, not an original Particut diagnostic record.
