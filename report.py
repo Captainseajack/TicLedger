@@ -217,6 +217,190 @@ def print_comparisons(comparisons):
 
         print("-" * 40)
 
+def build_report(results, comparisons):
+    execution_counts = {
+        "completed": 0,
+        "refused": 0,
+        "intervened": 0,
+        "failed": 0,
+        "interrupted": 0
+    }
+
+    partial_count = 0
+    passed_gates = 0
+    failed_gates = 0
+    attempts = []
+
+    for result in results:
+        execution_counts[result["execution"]] += 1
+
+        if result["evidence"] == "partial":
+            partial_count += 1
+
+        gates = []
+
+        for gate in result.get("gates", []):
+            passed = evaluate_gate(gate)
+
+            if passed:
+                passed_gates += 1
+            else:
+                failed_gates += 1
+
+            gates.append({
+                **gate,
+                "verdict": "pass" if passed else "fail"
+            })
+
+        attempts.append({
+            "run_id": result["run_id"],
+            "recipe": result["recipe"],
+            "comparison_key": result["comparison_key"],
+            "treatment": result["treatment"],
+            "execution": result["execution"],
+            "evidence": result["evidence"],
+            "tps": calculate_tps(result.get("batches", [])),
+            "p95_ms": calculate_p95(
+                result.get("render_frame_ms", [])
+            ),
+            "gates": gates
+        })
+
+    return {
+        "report_schema": 1,
+        "summary": {
+            "attempts": len(results),
+            "execution": execution_counts,
+            "partial_evidence": partial_count,
+            "passed_gates": passed_gates,
+            "failed_gates": failed_gates
+        },
+        "attempts": attempts,
+        "comparisons": comparisons
+    }
+
+
+def markdown_text(value):
+    text = str(value)
+
+    text = text.replace("\r", " ").replace("\n", " ")
+
+    for character in "\\`*_{}[]<>#|!~":
+        text = text.replace(character, "\\" + character)
+
+    return text
+
+
+def render_markdown(report):
+    summary = report["summary"]
+
+    lines = [
+        "# Experiment Report",
+        "",
+        "## Summary",
+        "",
+        f"- Total attempts: {summary['attempts']}",
+        f"- Partial evidence: {summary['partial_evidence']}",
+        f"- Passed gates: {summary['passed_gates']}",
+        f"- Failed gates: {summary['failed_gates']}",
+        ""
+    ]
+
+    for status, count in summary["execution"].items():
+        lines.append(f"- {status.capitalize()}: {count}")
+
+    lines.extend([
+        "",
+        "## Experiment Attempts",
+        "",
+        "| Run | Treatment | Execution | Evidence | TPS | P95 (ms) |",
+        "|---|---|---|---|---:|---:|"
+    ])
+
+    for attempt in report["attempts"]:
+        lines.append(
+            f"| {markdown_text(attempt['run_id'])} "
+            f"| {markdown_text(attempt['treatment'])} "
+            f"| {attempt['execution']} "
+            f"| {attempt['evidence']} "
+            f"| {format_metric(attempt['tps'])} "
+            f"| {format_metric(attempt['p95_ms'])} |"
+        )
+
+    lines.extend(["", "## Comparisons", ""])
+
+    for comparison in report["comparisons"]:
+        recipe = markdown_text(comparison["recipe"])
+        key = markdown_text(comparison["comparison_key"])
+        baseline = markdown_text(comparison["baseline"])
+
+        lines.extend([
+            f"### {recipe} / {key}",
+            "",
+            f"Reference treatment: {baseline}",
+            "",
+            "| Treatment | Eligible / Attempts | TPS samples | P95 samples | Median TPS | Median P95 |",
+            "|---|---:|---:|---:|---:|---:|"
+        ])
+
+        for name, data in comparison["treatments"].items():
+            lines.append(
+                f"| {markdown_text(name)} "
+                f"| {data['eligible']}/{data['attempts']} "
+                f"| {data['tps_samples']} "
+                f"| {data['p95_samples']} "
+                f"| {format_metric(data['median_tps'])} "
+                f"| {format_metric(data['median_p95'])} |"
+            )
+
+        if not comparison["changes"]:
+            lines.append("")
+            lines.append("Comparison unavailable.")
+
+        for name, change in comparison["changes"].items():
+            tps = format_percentage(change["tps_change_pct"])
+            p95 = format_percentage(change["p95_change_pct"])
+
+            lines.extend([
+                "",
+                f"**{markdown_text(name)} relative to {baseline}**",
+                f"- TPS change: {tps}",
+                f"- P95 change: {p95}"
+            ])
+
+        lines.append("")
+
+    lines.extend([
+        "## Scientific and Engineering Gates",
+        ""
+    ])
+
+    for attempt in report["attempts"]:
+        run_id = markdown_text(attempt["run_id"])
+        lines.append(f"### {run_id}")
+
+        if not attempt["gates"]:
+            lines.append("No recorded gates. Verdict unknown.")
+
+        for gate in attempt["gates"]:
+            name = markdown_text(gate["name"])
+            unit = markdown_text(gate["unit"])
+            verdict = gate["verdict"].upper()
+
+            lines.append(
+                f"- **{verdict}**: {name} — "
+                f"{gate['value']} {unit}; "
+                f"required {gate['operator']} {gate['limit']}"
+            )
+
+        lines.append("")
+
+    lines.append(
+        "Comparisons are descriptive and do not establish "
+        "statistical significance."
+    )
+
+    return "\n".join(lines)
 
 
 def load_results(results_directory):
@@ -249,6 +433,7 @@ def load_results(results_directory):
     return results
 
 
+
 def main(argv=None):
     parser = argparse.ArgumentParser(
         description="Analyze and compare computational experiments."
@@ -267,6 +452,13 @@ def main(argv=None):
         help="Reference treatment for comparisons"
     )
 
+    parser.add_argument(
+        "--format",
+        choices=["text", "markdown", "json"],
+        default="text",
+        help="Report output format"
+    )
+
     args = parser.parse_args(argv)
 
     try:
@@ -277,18 +469,32 @@ def main(argv=None):
             baseline=args.baseline
         )
 
-    except (OSError, ValueError) as error:
+        report = build_report(results, comparisons)
+
+        if args.format == "json":
+            print(json.dumps(
+                report,
+                indent=2,
+                allow_nan=False
+            ))
+
+        elif args.format == "markdown":
+            print(render_markdown(report))
+
+        else:
+            for result in results:
+                print_result(result)
+
+            print_comparisons(comparisons)
+
+    except (OSError, ValueError, OverflowError) as error:
         print(f"Error: {error}", file=sys.stderr)
         return 1
-
-    for result in results:
-        print_result(result)
-
-    print_comparisons(comparisons)
 
     return 0
 
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
 

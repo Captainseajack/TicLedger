@@ -6,3 +6,7 @@ __pycache__/
 # Virtual environments
 .venv/
 venv/
+
+# Generated experiment reports
+/experiment-report.md
+/experiment-report.json
