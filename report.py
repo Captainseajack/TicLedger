@@ -111,17 +111,33 @@ def summarize_treatment(runs):
     }
 
 
-def compare_experiments(results, baseline="baseline"):
-    groups = {}
-    seen_ids = set()
+def index_results(results):
+    indexed = {}
 
     for result in results:
         run_id = result["run_id"]
 
-        if run_id in seen_ids:
+        if run_id in indexed:
             raise ValueError(f"Duplicate run ID: {run_id}")
 
-        seen_ids.add(run_id)
+        indexed[run_id] = result
+
+    return indexed
+
+
+def select_result(results, run_id):
+    indexed = index_results(results)
+
+    if run_id not in indexed:
+        raise ValueError(f"Run ID not found: {run_id}")
+
+    return indexed[run_id]
+
+
+def compare_experiments(results, baseline="baseline"):
+    groups = {}
+
+    for result in index_results(results).values():
 
         key = (
             result["recipe"],
@@ -641,18 +657,40 @@ def main(argv=None):
         default="text",
         help="Report output format"
     )
-
+    parser.add_argument(
+        "--run",
+        help="Inspect a single attempt by its exact run ID"
+    )    
+    
     args = parser.parse_args(argv)
 
+    if args.run is not None:
+        if args.format not in ["text", "json"]:
+            parser.error(
+                "--run requires text or json output"
+            )
     try:
+
         results = load_results(args.directory)
 
-        comparisons = compare_experiments(
-            results,
-            baseline=args.baseline
-        )
+        if args.run is not None:
+            selected = select_result(results, args.run)
 
-        report = build_report(results, comparisons)
+            report = build_report([selected], [])
+
+            report["scope"] = {
+                "type": "attempt",
+                "run_id": args.run
+            }
+
+        else:
+            comparisons = compare_experiments(
+                results,
+                baseline=args.baseline
+            )
+
+            report = build_report(results, comparisons)
+
 
         if args.format == "json":
             print(json.dumps(report, indent=2, allow_nan=False))
@@ -663,16 +701,19 @@ def main(argv=None):
         elif args.format == "compact":
             print(render_compact(report))
 
+
         else:
             for attempt in report["attempts"]:
                 print_result(attempt)
 
-            print_comparisons(report["comparisons"])
+            if args.run is None:
+                print_comparisons(report["comparisons"])
 
-            print(
-                "Attempts requiring review:",
-                report["summary"]["attempts_requiring_review"]
-            )
+                print(
+                    "Attempts requiring review:",
+                    report["summary"]["attempts_requiring_review"]
+                )
+
 
     except (OSError, ValueError, OverflowError) as error:
         print(f"Error: {error}", file=sys.stderr)

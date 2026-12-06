@@ -124,7 +124,7 @@ class TestEndToEnd(unittest.TestCase):
             encoding="utf-8"
         )
 
-    def run_report(self, output_format):
+    def run_report(self, output_format, *extra):
         environment = os.environ.copy()
         environment["PYTHONIOENCODING"] = "utf-8"
 
@@ -134,7 +134,8 @@ class TestEndToEnd(unittest.TestCase):
                 str(REPORT_SCRIPT),
                 str(self.root),
                 "--format",
-                output_format
+                output_format,
+                *extra
             ],
             capture_output=True,
             encoding="utf-8",
@@ -289,6 +290,154 @@ class TestEndToEnd(unittest.TestCase):
 
         self.assertLess(compact_size, markdown_size)
         self.assertLess(compact_size, json_size)
+
+    def test_targeted_text_report(self):
+        process = self.run_report(
+            "text", "--run", "005"
+        )
+
+        self.assertEqual(
+            process.returncode, 0, process.stderr
+        )
+
+        self.assertIn("Experiment: 005", process.stdout)
+        self.assertIn(
+            "Execution: intervened", process.stdout
+        )
+
+        self.assertNotIn("Experiment: 001", process.stdout)
+        self.assertNotIn("Experiment: 009", process.stdout)
+        self.assertNotIn(
+            "EXPERIMENT COMPARISONS", process.stdout
+        )
+
+    def test_targeted_json_report(self):
+        process = self.run_report(
+            "json", "--run", "005"
+        )
+
+        self.assertEqual(
+            process.returncode, 0, process.stderr
+        )
+
+        report = json.loads(process.stdout)
+
+        self.assertEqual(report["scope"], {
+            "type": "attempt",
+            "run_id": "005"
+        })
+
+        self.assertEqual(
+            report["summary"]["attempts"], 1
+        )
+
+        self.assertEqual(len(report["attempts"]), 1)
+        self.assertEqual(
+            report["attempts"][0]["run_id"], "005"
+        )
+
+        self.assertEqual(report["comparisons"], [])
+
+        self.assertFalse(
+            report["attempts"][0]["comparison_eligible"]
+        )
+
+    def test_targeted_unknown_run(self):
+        process = self.run_report(
+            "text", "--run", "nonexistent"
+        )
+
+        self.assertEqual(process.returncode, 1)
+
+        self.assertIn(
+            "Run ID not found", process.stderr
+        )
+
+    def test_targeted_duplicate_run_ids(self):
+        file = self.root / "009" / "result.json"
+
+        result = json.loads(
+            file.read_text(encoding="utf-8")
+        )
+
+        result["run_id"] = "005"
+
+        file.write_text(
+            json.dumps(result),
+            encoding="utf-8"
+        )
+
+        process = self.run_report(
+            "text", "--run", "005"
+        )
+
+        self.assertEqual(process.returncode, 1)
+
+        self.assertIn(
+            "Duplicate run ID", process.stderr
+        )
+
+    def test_targeted_invalid_format(self):
+        process = self.run_report(
+            "compact", "--run", "005"
+        )
+
+        self.assertEqual(process.returncode, 2)
+
+        self.assertIn(
+            "--run requires text or json output",
+            process.stderr
+        )
+
+    def test_targeted_evidence_recovery(self):
+        directory = self.root / "005"
+        file = directory / "result.json"
+
+        result = json.loads(
+            file.read_text(encoding="utf-8")
+        )
+
+        result["reason"] = "Private-memory growth forecast"
+
+        result["artifacts"] = [
+            {
+                "kind": "outcome",
+                "path": "outcome.txt"
+            }
+        ]
+
+        file.write_text(
+            json.dumps(result),
+            encoding="utf-8"
+        )
+
+        (directory / "outcome.txt").write_text(
+            "RAW_DIAGNOSTIC_DATA",
+            encoding="utf-8"
+        )
+
+        process = self.run_report(
+            "text", "--run", "005"
+        )
+
+        self.assertEqual(
+            process.returncode, 0, process.stderr
+        )
+
+        self.assertIn(
+            "Private-memory growth forecast",
+            process.stdout
+        )
+
+        self.assertIn(
+            "005/outcome.txt [available]",
+            process.stdout
+        )
+
+        self.assertNotIn(
+            "RAW_DIAGNOSTIC_DATA",
+            process.stdout
+        )
 
     def test_source_files_unchanged(self):
         before = {
