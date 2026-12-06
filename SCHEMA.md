@@ -124,9 +124,34 @@ Other cases produce unknown.
 
 These verdicts describe available evidence, not the validity of an entire scientific theory or experiment.
 
+## Numerical semantics
+
+Scientific gate values and limits are read directly
+from JSON numerical literals using exact decimal
+representations.
+
+Gate comparisons do not use binary floating-point
+rounding.
+
+Throughput, frame durations, and comparative
+performance statistics use ordinary floating-point
+arithmetic.
+
+Nonfinite values, detected overflow, and nonzero
+floating-point inputs that underflow to zero are
+rejected.
+
+Scientific gate measurements must be JSON numbers
+in input records.
+
+Output schema version 2 represents scientific gate
+values and limits as decimal strings to preserve
+their precision during serialization and subsequent
+consumption.
+
 ## Output contract
 
-JSON reports currently use report_schema version 1.
+JSON reports currently use report_schema version 2.
 
 The report contains:
 

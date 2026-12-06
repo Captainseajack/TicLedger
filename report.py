@@ -5,7 +5,7 @@ import math
 import sys
 from pathlib import Path
 from statistics import median
-
+from validation import gate_number
 from validation import validate_result, load_json, is_finite_number
 from assessment import assess_attempt
 from evidence import resolve_artifacts
@@ -51,14 +51,19 @@ def calculate_p95(frame_times):
     return ordered[rank - 1]
 
 
+
 def evaluate_gate(gate):
+    value = gate_number(gate["value"])
+    limit = gate_number(gate["limit"])
+
     if gate["operator"] == "<=":
-        return gate["value"] <= gate["limit"]
+        return value <= limit
 
     if gate["operator"] == ">=":
-        return gate["value"] >= gate["limit"]
+        return value >= limit
 
     raise ValueError("Unsupported gate operator")
+
 
 
 
@@ -305,7 +310,11 @@ def build_report(results, comparisons):
                 failed_gates += 1
 
             gates.append({
-                **gate,
+                "name": gate["name"],
+                "value": str(gate_number(gate["value"])),
+                "unit": gate["unit"],
+                "operator": gate["operator"],
+                "limit": str(gate_number(gate["limit"])),
                 "verdict": "pass" if passed else "fail"
             })
 
@@ -343,7 +352,7 @@ def build_report(results, comparisons):
         attempts.append(attempt)
 
     return {
-        "report_schema": 1,
+        "report_schema": 2,
         "summary": {
             "attempts": len(results),
             "execution": execution_counts,

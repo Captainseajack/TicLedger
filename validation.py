@@ -1,6 +1,7 @@
 
 import json
 import math
+from decimal import Decimal, InvalidOperation
 from evidence import validate_evidence_fields
 
 def is_finite_number(value):
@@ -37,22 +38,85 @@ def reject_constant(value):
     raise ValueError(f"Invalid JSON constant: {value}")
 
 
-def parse_finite_float(value):
-    number = float(value)
 
-    if not math.isfinite(number):
-        raise ValueError("JSON number exceeds finite range")
+def parse_decimal(value):
+    try:
+        number = Decimal(value)
+    except InvalidOperation as error:
+        raise ValueError("Invalid decimal number") from error
+
+    if not number.is_finite():
+        raise ValueError("Nonfinite decimal number")
 
     return number
 
 
+def normalize_json_numbers(value, path=()):
+    if isinstance(value, Decimal):
+        is_gate_number = (
+            len(path) == 3
+            and path[0] == "gates"
+            and type(path[1]) is int
+            and path[2] in ("value", "limit")
+        )
+
+        if is_gate_number:
+            return value
+
+        number = float(value)
+
+        if not math.isfinite(number):
+            raise ValueError("JSON number exceeds finite range")
+
+        if number == 0 and not value.is_zero():
+            raise ValueError("JSON number underflows to zero")
+
+        return number
+
+    if isinstance(value, dict):
+        return {
+            key: normalize_json_numbers(item, path + (key,))
+            for key, item in value.items()
+        }
+
+    if isinstance(value, list):
+        return [
+            normalize_json_numbers(item, path + (index,))
+            for index, item in enumerate(value)
+        ]
+
+    return value
+
+
 def load_json(source):
-    return json.load(
+    result = json.load(
         source,
         object_pairs_hook=reject_duplicate_keys,
         parse_constant=reject_constant,
-        parse_float=parse_finite_float
+        parse_float=parse_decimal
     )
+
+    return normalize_json_numbers(result)
+
+
+def gate_number(value):
+    if type(value) is Decimal:
+        number = value
+
+    elif type(value) is int:
+        number = Decimal(value)
+
+    elif type(value) is float:
+        number = Decimal(str(value))
+
+    else:
+        raise ValueError("Gate measurement must be numeric")
+
+    if not number.is_finite():
+        raise ValueError("Gate measurement must be finite")
+
+    return number
+
 
 
 def validate_result(result):
@@ -140,5 +204,9 @@ def validate_gate(gate):
         raise ValueError("Unsupported gate operator")
 
     for field in ["value", "limit"]:
-        if not is_finite_number(gate.get(field)):
-            raise ValueError(f"Invalid gate number: {field}")
+        try:
+            gate_number(gate.get(field))
+        except ValueError as error:
+            raise ValueError(
+                f"Invalid gate number: {field}"
+            ) from error
