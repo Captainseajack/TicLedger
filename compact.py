@@ -113,80 +113,111 @@ def render_comparison(comparison):
     return lines
 
 
+
 def render_attempt_findings(attempt):
-    lines = []
     run_id = attempt["run_id"]
+    execution = attempt["execution"]
+    evidence = attempt["evidence"]
+    artifacts = attempt["artifacts"]
 
-    failed_gates = [
-        gate for gate in attempt["gates"]
-        if gate["verdict"] == "fail"
-    ]
+    details = []
+    represented_issues = set()
 
-    gate_issues = {
-        f"Gate outside tolerance: {gate['name']}"
-        for gate in failed_gates
-    }
+    if execution != "completed" or evidence != "complete":
+        details.append(f"{execution}/{evidence}")
 
-    details = [
-        issue for issue in attempt["issues"]
-        if issue not in gate_issues
-    ]
+        represented_issues.add(
+            f"Execution status: {execution}"
+        )
+
+        represented_issues.add(
+            "Evidence is incomplete"
+        )
 
     reason = attempt["reason"]
 
     if reason is not None:
         details.append(f"Reason: {reason}")
 
-    elif attempt["execution"] != "completed":
+    elif execution != "completed":
         details.append("Reason not recorded")
 
-    unavailable = attempt["unavailable_measurements"]
+    for gate in attempt["gates"]:
+        if gate["verdict"] == "fail":
+            details.append(
+                f"FAIL {gate['name']}: "
+                f"{gate['value']} {gate['unit']}; "
+                f"required {gate['operator']} {gate['limit']}"
+            )
 
-    artifacts = attempt["artifacts"]
+            represented_issues.add(
+                f"Gate outside tolerance: {gate['name']}"
+            )
 
-    missing_artifacts = [
-        artifact for artifact in artifacts
-        if not artifact["available"]
+    if (
+        attempt["scientific_verdict"] == "unknown"
+        and attempt["gates"]
+    ):
+        details.append("Science: unknown")
+
+    missing_artifacts = False
+
+    for artifact in artifacts:
+        if not artifact["available"]:
+            missing_artifacts = True
+
+            represented_issues.add(
+                f"Missing artifact: {artifact['path']}"
+            )
+
+    for issue in attempt["issues"]:
+        if issue not in represented_issues:
+            details.append(issue)
+
+    measurement_labels = {
+        "throughput": "TPS",
+        "frame timing": "p95",
+        "scientific gates": "gates"
+    }
+
+    unavailable = [
+        measurement_labels.get(measurement, measurement)
+        for measurement in attempt["unavailable_measurements"]
     ]
 
-    if details:
-        lines.append(
-            f"{run_id}: " + "; ".join(details)
-        )
+    if not (details or unavailable or missing_artifacts):
+        return []
 
-    for gate in failed_gates:
-        lines.append(
-            f"{run_id}: FAIL {gate['name']}: "
-            f"{gate['value']} {gate['unit']}; "
-            f"required {gate['operator']} {gate['limit']}"
-        )
+    lines = [f"{run_id}:"]
+
+    if details:
+        lines[0] += " " + "; ".join(details)
 
     if unavailable:
         lines.append(
-            f"{run_id}: unavailable: "
-            + ", ".join(unavailable)
+            "  NA: " + ", ".join(unavailable)
         )
 
-    if details or failed_gates or unavailable or missing_artifacts:
-        if artifacts:
-            references = []
+    if artifacts:
+        references = []
 
-            for artifact in artifacts:
-                reference = (
-                    f"{artifact['kind']}={artifact['path']}"
-                )
-
-                if not artifact["available"]:
-                    reference += " [missing]"
-
-                references.append(reference)
-
-            lines.append(
-                f"{run_id}: evidence: "
-                + "; ".join(references)
+        for artifact in artifacts:
+            reference = (
+                f"{artifact['kind']}={artifact['path']}"
             )
 
+            if not artifact["available"]:
+                reference += " [missing]"
+
+            references.append(reference)
+
+        lines.append(
+            "  Evidence: " + "; ".join(references)
+        )
+
     return lines
+
+
 
 
 def render_compact(report):
@@ -200,7 +231,9 @@ def render_compact(report):
     )
 
     lines.append(
-        f"{summary['attempts']} attempts: {execution}."
+        f"{summary['attempts']} attempts: {execution}; "
+        f"Review: {summary['attempts_requiring_review']}; "
+        f"partial evidence: {summary['partial_evidence']}."
     )
 
     unknown = summary["scientific_verdicts"]["unknown"]
@@ -208,12 +241,7 @@ def render_compact(report):
     lines.append(
         f"Gates: {summary['passed_gates']} pass, "
         f"{summary['failed_gates']} fail; "
-        f"{unknown} unknown verdicts."
-    )
-
-    lines.append(
-        f"Review: {summary['attempts_requiring_review']}; "
-        f"partial evidence: {summary['partial_evidence']}."
+        f"unknown verdicts: {unknown}."
     )
 
     for comparison in report["comparisons"]:
@@ -232,13 +260,13 @@ def render_compact(report):
         lines.extend(findings)
 
     else:
-        lines.append("")
         lines.append("No outstanding findings.")
 
     lines.append("")
     lines.append(
-        "[eligible/attempts]; n=metric samples; "
-        "NA=unavailable; comparisons descriptive."
+        "[eligible/total]; eligible=completed+complete; "
+        "n=metric samples; NA=unavailable; descriptive."
     )
 
     return "\n".join(lines)
+

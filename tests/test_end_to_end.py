@@ -265,13 +265,17 @@ class TestEndToEnd(unittest.TestCase):
             "delta=+27.27%",
             "delta=-22.73%",
             "001: FAIL trajectory_error",
-            "008: FAIL trajectory_error",
-            "005: Execution status: intervened",
-            "006: Execution status: interrupted",
-            "007: Execution status: refused",
+            "FAIL trajectory_error",
+            "005: intervened/partial",
+            "006: interrupted/partial",
+            "007: refused/partial",
             "Reason not recorded",
             "Comparison unavailable: reference absent"
         ]:
+            self.assertIn(
+                "008: failed/partial; Reason not recorded; FAIL trajectory_error",
+                output
+            )
             self.assertIn(expected, output)
 
     def test_compact_output_smaller_than_full_reports(self):

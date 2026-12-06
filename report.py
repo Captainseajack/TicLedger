@@ -211,6 +211,7 @@ def format_percentage(value):
 def print_result(attempt):
     print("Experiment:", attempt["run_id"])
     print("Recipe:", attempt["recipe"])
+    print("Comparison key:", attempt["comparison_key"])
     print("Treatment:", attempt["treatment"])
     print("Execution:", attempt["execution"])
     print("Evidence:", attempt["evidence"])

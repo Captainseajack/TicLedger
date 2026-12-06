@@ -204,11 +204,11 @@ class TestEvidence(unittest.TestCase):
         output = self.run_report("compact")
 
         for expected in [
-            "Execution status: intervened",
+            "001: intervened/partial",
             "Private-memory growth forecast",
             "attempt-001/outcome.txt",
             "attempt-001/sensors.jsonl [missing]",
-            "unavailable: throughput"
+            "NA: TPS"
         ]:
             self.assertIn(expected, output)
 
@@ -236,6 +236,60 @@ class TestEvidence(unittest.TestCase):
 
         self.assertIn(
             "Comparison unavailable: reference absent",
+            output
+        )
+
+    def test_compact_avoids_duplicate_findings(self):
+        output = self.run_report("compact")
+
+        self.assertEqual(
+            output.count("001:"),
+            1
+        )
+
+        self.assertEqual(
+            output.count("attempt-001/sensors.jsonl"),
+            1
+        )
+
+        self.assertIn(
+            "attempt-001/sensors.jsonl [missing]",
+            output
+        )
+
+    def test_compact_unknown_science_with_passing_gate(self):
+        self.result["gates"] = [
+            {
+                "name": "accuracy",
+                "value": 1,
+                "unit": "units",
+                "operator": "<=",
+                "limit": 2
+            }
+        ]
+
+        output = self.run_report("compact")
+
+        self.assertIn("Science: unknown", output)
+
+        self.assertNotIn("FAIL accuracy", output)
+
+    def test_compact_preserves_additional_issues(self):
+        from compact import render_attempt_findings
+
+        report = json.loads(self.run_report("json"))
+        attempt = report["attempts"][0]
+
+        attempt["issues"].append(
+            "Additional experimental concern"
+        )
+
+        output = "\n".join(
+            render_attempt_findings(attempt)
+        )
+
+        self.assertIn(
+            "Additional experimental concern",
             output
         )
 
