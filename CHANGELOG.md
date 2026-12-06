@@ -4,7 +4,7 @@
 All notable changes to TicLedger will be documented here.
 
 
-## 0.2.0 - Unreleased
+## 0.2.0 - 2026-12-06
 
 ### Added
 
