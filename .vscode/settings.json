@@ -1,5 +1,4 @@
 {
-    {
     "[python]": {
         "editor.tabSize": 4,
         "editor.insertSpaces": true,
@@ -8,5 +7,4 @@
     "editor.renderWhitespace": "boundary",
     "files.trimTrailingWhitespace": true,
     "files.insertFinalNewline": true
-}
 }
