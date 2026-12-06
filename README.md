@@ -1,5 +1,5 @@
 
-# ExperimentLedger
+# TicLedger
 
 A lightweight, dependency-free command-line utility for analyzing computational experiments, evaluating scientific acceptance criteria, and recovering experimental findings efficiently.
 
@@ -11,7 +11,7 @@ Successful program execution does not necessarily establish successful experimen
 
 A simulation may complete while violating conservation requirements. An optimization may improve throughput while reducing accuracy. An interrupted benchmark may contain misleading performance measurements.
 
-ExperimentLedger separates execution status, evidence completeness, performance measurements, and scientific verdicts.
+TicLedger separates execution status, evidence completeness, performance measurements, and scientific verdicts.
 
 Its reporting system supports progressive disclosure: begin with a compact summary, inspect individual attempts when necessary, and consult original evidence only when required.
 
@@ -84,7 +84,7 @@ Replace `examples` with any directory containing compatible experiment records.
 
 ## Input format
 
-ExperimentLedger recursively discovers files named `result.json`.
+TicLedger recursively discovers files named `result.json`.
 
 Each file represents one experimental attempt.
 
@@ -150,7 +150,7 @@ The v0.2 development milestone recorded:
 
 ## Project origins
 
-ExperimentLedger originated as an independent development utility for Particut, an experimental artificial life simulation derived from ALIEN.
+TicLedger originated as an independent development utility for Particut, an experimental artificial life simulation derived from ALIEN.
 
 It has no dependency on either simulation and can analyze compatible experimental records from other applications.
 
@@ -177,7 +177,7 @@ It has no dependency on either simulation and can analyze compatible experimenta
 
 Version 0.2.0.
 
-ExperimentLedger has passed independent qualification using
+TicLedger has passed independent qualification using
 historical Particut benchmark measurements and watchdog evidence.
 
 Qualification verified:
@@ -191,7 +191,7 @@ Qualification verified:
 The automated test suite contains 97 tests:
 96 passed, one skipped, and zero failed.
 
-ExperimentLedger has been accepted for trusted local
+TicLedger has been accepted for trusted local
 experimental records.
 
 The first external result producer has been implemented
@@ -207,6 +207,6 @@ See [CHANGELOG.md](CHANGELOG.md) for development history.
 
 ## License
 
-ExperimentLedger is released under the MIT License.
+TicLedger is released under the MIT License.
 
 See [LICENSE](LICENSE) for details.

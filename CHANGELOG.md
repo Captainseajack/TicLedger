@@ -1,7 +1,7 @@
 
 # Changelog
 
-All notable changes to ExperimentLedger will be documented here.
+All notable changes to TicLedger will be documented here.
 
 
 ## 0.2.0 - Unreleased

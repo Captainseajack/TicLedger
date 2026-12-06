@@ -1,5 +1,5 @@
 
-# ExperimentLedger Data Contract
+# TicLedger Data Contract
 
 Input schema: 1
 
@@ -134,7 +134,7 @@ Existing targets must be regular files.
 
 Missing targets are reported as unavailable and warrant review.
 
-ExperimentLedger checks artifact availability but does not open or interpret referenced files.
+TicLedger checks artifact availability but does not open or interpret referenced files.
 
 These checks are intended for trusted local collections. Hostile filesystems, concurrent modification, and all platform-specific filesystem behaviors have not been qualified.
 
@@ -182,7 +182,7 @@ Percentage changes require an available, nonzero reference measurement and an av
 
 The producer is responsible for establishing compatible experimental conditions.
 
-ExperimentLedger does not independently establish physical, scientific, or environmental equivalence.
+TicLedger does not independently establish physical, scientific, or environmental equivalence.
 
 ## Scientific verdicts
 
@@ -290,7 +290,7 @@ Unsupported schemas, duplicate JSON keys, invalid required fields, nonfinite mea
 
 Invalid records cause report generation to abort.
 
-ExperimentLedger does not execute commands contained in input records.
+TicLedger does not execute commands contained in input records.
 
 Producers should publish complete result records atomically and preserve original evidence independently.
 
@@ -306,7 +306,7 @@ The producer owns:
 - Retry policy.
 - Publication of normalized records.
 
-ExperimentLedger owns:
+TicLedger owns:
 
 - Input validation.
 - Supported numerical calculations.
