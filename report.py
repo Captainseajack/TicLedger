@@ -7,6 +7,7 @@ from pathlib import Path
 from statistics import median
 
 from validation import validate_result
+from assessment import assess_attempt
 
 
 def calculate_tps(batches):
@@ -217,6 +218,7 @@ def print_comparisons(comparisons):
 
         print("-" * 40)
 
+
 def build_report(results, comparisons):
     execution_counts = {
         "completed": 0,
@@ -226,10 +228,17 @@ def build_report(results, comparisons):
         "interrupted": 0
     }
 
+    scientific_counts = {
+        "recorded_gates_pass": 0,
+        "outside_tolerance": 0,
+        "unknown": 0
+    }
+
     partial_count = 0
     passed_gates = 0
     failed_gates = 0
     attempts = []
+    review = []
 
     for result in results:
         execution_counts[result["execution"]] += 1
@@ -252,7 +261,7 @@ def build_report(results, comparisons):
                 "verdict": "pass" if passed else "fail"
             })
 
-        attempts.append({
+        attempt = {
             "run_id": result["run_id"],
             "recipe": result["recipe"],
             "comparison_key": result["comparison_key"],
@@ -264,20 +273,39 @@ def build_report(results, comparisons):
                 result.get("render_frame_ms", [])
             ),
             "gates": gates
-        })
+        }
+
+        assessment = assess_attempt(attempt)
+        attempt.update(assessment)
+
+        scientific_counts[
+            assessment["scientific_verdict"]
+        ] += 1
+
+        if assessment["requires_review"]:
+            review.append({
+                "run_id": attempt["run_id"],
+                "issues": assessment["issues"]
+            })
+
+        attempts.append(attempt)
 
     return {
         "report_schema": 1,
         "summary": {
             "attempts": len(results),
             "execution": execution_counts,
+            "scientific_verdicts": scientific_counts,
             "partial_evidence": partial_count,
             "passed_gates": passed_gates,
-            "failed_gates": failed_gates
+            "failed_gates": failed_gates,
+            "attempts_requiring_review": len(review)
         },
         "attempts": attempts,
-        "comparisons": comparisons
+        "comparisons": comparisons,
+        "review": review
     }
+
 
 
 def markdown_text(value):
@@ -395,12 +423,71 @@ def render_markdown(report):
 
         lines.append("")
 
-    lines.append(
+    
+    lines.extend([
+        "## Scientific Verdict Summary",
+        "",
+        "| Verdict | Attempts |",
+        "|---|---:|"
+    ])
+
+    for verdict, count in summary["scientific_verdicts"].items():
+        label = verdict.replace("_", " ").capitalize()
+        lines.append(f"| {label} | {count} |")
+
+    lines.extend([
+        "",
+        "## Outstanding Issues",
+        "",
+        f"Attempts requiring review: {summary['attempts_requiring_review']}",
+        ""
+    ])
+
+    if not report["review"]:
+        lines.append("No recorded issues requiring review.")
+
+    for item in report["review"]:
+        lines.append(
+            f"### {markdown_text(item['run_id'])}"
+        )
+
+        for issue in item["issues"]:
+            lines.append(f"- {markdown_text(issue)}")
+
+        lines.append("")
+
+    lines.extend([
+        "",
+        "## Unavailable Measurements",
+        ""
+    ])
+
+    unavailable_found = False
+
+    for attempt in report["attempts"]:
+        missing = attempt["unavailable_measurements"]
+
+        if missing:
+            unavailable_found = True
+
+            lines.append(
+                f"- {markdown_text(attempt['run_id'])}: "
+                + ", ".join(missing)
+            )
+
+    if not unavailable_found:
+        lines.append("None.")
+
+    lines.extend([
+        "",
+        "Unavailable measurements are not necessarily failures.",
+        "",
         "Comparisons are descriptive and do not establish "
         "statistical significance."
-    )
+    ])
 
     return "\n".join(lines)
+
 
 
 def load_results(results_directory):
