@@ -6,8 +6,16 @@ import sys
 from pathlib import Path
 from statistics import median
 
-from validation import validate_result
+from validation import validate_result, load_json, is_finite_number
 from assessment import assess_attempt
+
+
+
+def checked_metric(value):
+    if not is_finite_number(value):
+        raise ValueError("Calculated metric exceeds finite range")
+
+    return value
 
 
 def calculate_tps(batches):
@@ -22,7 +30,15 @@ def calculate_tps(batches):
     if total_ms <= 0:
         return None
 
-    return total_steps / (total_ms / 1000)
+    checked_metric(total_ms)
+
+    seconds = total_ms / 1000
+
+    if seconds == 0:
+        raise ValueError("Measured duration is too small")
+
+    return checked_metric(total_steps / seconds)
+
 
 
 def calculate_p95(frame_times):
@@ -45,6 +61,7 @@ def evaluate_gate(gate):
     raise ValueError("Unsupported gate operator")
 
 
+
 def percentage_change(baseline, candidate):
     if baseline is None or candidate is None:
         return None
@@ -52,7 +69,10 @@ def percentage_change(baseline, candidate):
     if baseline == 0:
         return None
 
-    return (candidate - baseline) / baseline * 100
+    change = (candidate - baseline) / baseline * 100
+
+    return checked_metric(change)
+
 
 
 def summarize_treatment(runs):
@@ -80,8 +100,8 @@ def summarize_treatment(runs):
         "eligible": len(eligible),
         "tps_samples": len(tps_values),
         "p95_samples": len(p95_values),
-        "median_tps": median(tps_values) if tps_values else None,
-        "median_p95": median(p95_values) if p95_values else None
+        "median_tps": checked_metric(median(tps_values)) if tps_values else None,
+        "median_p95": checked_metric(median(p95_values)) if p95_values else None
     }
 
 
@@ -490,6 +510,7 @@ def render_markdown(report):
 
 
 
+
 def load_results(results_directory):
     root = Path(results_directory).resolve()
 
@@ -505,11 +526,16 @@ def load_results(results_directory):
 
     for file in files:
         try:
-            if not file.resolve().is_relative_to(root):
+            resolved = file.resolve(strict=True)
+
+            if not resolved.is_relative_to(root):
                 raise ValueError("File is outside the results directory")
 
-            with file.open("r", encoding="utf-8") as source:
-                result = json.load(source)
+            if not resolved.is_file():
+                raise ValueError("Result is not a regular file")
+
+            with resolved.open("r", encoding="utf-8") as source:
+                result = load_json(source)
 
             validate_result(result)
             results.append(result)
@@ -518,6 +544,7 @@ def load_results(results_directory):
             raise ValueError(f"{file}: {error}") from error
 
     return results
+
 
 
 

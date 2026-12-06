@@ -1,4 +1,5 @@
 
+import json
 import math
 
 
@@ -10,6 +11,48 @@ def is_finite_number(value):
         return math.isfinite(value)
     except OverflowError:
         return False
+
+
+def is_clean_string(value):
+    return (
+        isinstance(value, str)
+        and bool(value.strip())
+        and value.isprintable()
+    )
+
+
+def reject_duplicate_keys(pairs):
+    result = {}
+
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"Duplicate JSON key: {key!r}")
+
+        result[key] = value
+
+    return result
+
+
+def reject_constant(value):
+    raise ValueError(f"Invalid JSON constant: {value}")
+
+
+def parse_finite_float(value):
+    number = float(value)
+
+    if not math.isfinite(number):
+        raise ValueError("JSON number exceeds finite range")
+
+    return number
+
+
+def load_json(source):
+    return json.load(
+        source,
+        object_pairs_hook=reject_duplicate_keys,
+        parse_constant=reject_constant,
+        parse_float=parse_finite_float
+    )
 
 
 def validate_result(result):
@@ -29,9 +72,7 @@ def validate_result(result):
     ]
 
     for field in required_strings:
-        value = result.get(field)
-
-        if not isinstance(value, str) or not value.strip():
+        if not is_clean_string(result.get(field)):
             raise ValueError(f"Missing or invalid field: {field}")
 
     valid_execution = [
@@ -72,7 +113,11 @@ def validate_batch(batch):
 
     steps = batch.get("steps")
 
-    if type(steps) is not int or steps < 0:
+    if (
+        type(steps) is not int
+        or steps < 0
+        or not is_finite_number(steps)
+    ):
         raise ValueError("Invalid batch step count")
 
     elapsed = batch.get("elapsed_ms")
@@ -86,9 +131,7 @@ def validate_gate(gate):
         raise ValueError("Gate must be an object")
 
     for field in ["name", "unit"]:
-        value = gate.get(field)
-
-        if not isinstance(value, str) or not value.strip():
+        if not is_clean_string(gate.get(field)):
             raise ValueError(f"Invalid gate field: {field}")
 
     if gate.get("operator") not in ["<=", ">="]:
