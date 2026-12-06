@@ -1,6 +1,8 @@
 
+import argparse
 import json
 import math
+import sys
 from pathlib import Path
 from statistics import median
 
@@ -209,28 +211,84 @@ def print_comparisons(comparisons):
             print("\nComparison unavailable: missing reference or alternative treatment.")
 
         for name, change in comparison["changes"].items():
-            print("\nChange relative to baseline:", name)
+            print("\nChange relative to", comparison["baseline"] + ":", name)
             print("  TPS:", format_percentage(change["tps_change_pct"]))
             print("  P95:", format_percentage(change["p95_change_pct"]))
 
         print("-" * 40)
 
 
-def main():
-    results_directory = Path("examples")
+
+def load_results(results_directory):
+    root = Path(results_directory).resolve()
+
+    if not root.is_dir():
+        raise ValueError(f"Directory does not exist: {root}")
+
+    files = sorted(root.rglob("result.json"))
+
+    if not files:
+        raise ValueError("No result.json files found")
+
     results = []
 
-    for file in sorted(results_directory.rglob("result.json")):
-        with file.open("r", encoding="utf-8") as source:
-            result = json.load(source)
+    for file in files:
+        try:
+            if not file.resolve().is_relative_to(root):
+                raise ValueError("File is outside the results directory")
 
-        validate_result(result)
-        results.append(result)
+            with file.open("r", encoding="utf-8") as source:
+                result = json.load(source)
+
+            validate_result(result)
+            results.append(result)
+
+        except (OSError, ValueError) as error:
+            raise ValueError(f"{file}: {error}") from error
+
+    return results
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        description="Analyze and compare computational experiments."
+    )
+
+    parser.add_argument(
+        "directory",
+        nargs="?",
+        default="examples",
+        help="Directory containing experiment results"
+    )
+
+    parser.add_argument(
+        "--baseline",
+        default="baseline",
+        help="Reference treatment for comparisons"
+    )
+
+    args = parser.parse_args(argv)
+
+    try:
+        results = load_results(args.directory)
+
+        comparisons = compare_experiments(
+            results,
+            baseline=args.baseline
+        )
+
+    except (OSError, ValueError) as error:
+        print(f"Error: {error}", file=sys.stderr)
+        return 1
+
+    for result in results:
         print_result(result)
 
-    comparisons = compare_experiments(results)
     print_comparisons(comparisons)
+
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
+
