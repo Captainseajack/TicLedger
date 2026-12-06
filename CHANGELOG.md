@@ -3,6 +3,54 @@
 
 All notable changes to ExperimentLedger will be documented here.
 
+
+## 0.2.0 - Unreleased
+
+### Added
+
+- Optional outcome reasons for experimental attempts.
+- Multiple evidence references per attempt.
+- Artifact availability and containment checks.
+- Review findings for missing referenced artifacts.
+- Exact decimal scientific gate evaluation.
+- Compact context-efficient reporting.
+- Targeted attempt inspection by run identifier.
+- Explicit scope metadata for targeted JSON reports.
+
+### Changed
+
+- Unified text reporting with the authoritative report model.
+- Incremented the structured output schema to version 2.
+- Serialized scientific gate values and limits as decimal strings.
+- Reduced repetitive information in compact reports.
+- Clarified comparison eligibility and metric sample counts.
+- Expanded input and output contract documentation.
+
+### Fixed
+
+- Loss of recorded intervention causes.
+- Incorrect scientific verdicts caused by decimal-to-binary rounding.
+- Silent nonzero-to-zero underflow during performance input conversion.
+- Missing artifact references not producing review findings.
+
+### Validation
+
+- 97 automated tests: 96 passed, 1 skipped, 0 failed.
+- Corrected both numerical precision cases identified during independent qualification.
+- Verified targeted attempt inspection and evidence recovery.
+- Reduced compact output from 812 to 683 bytes on the synthetic example collection.
+- Compact output was approximately 65% smaller than Markdown and 84% smaller than JSON for that collection.
+
+### Known limitations
+
+- Independent v0.2 qualification remains pending.
+- Actual producer integration remains pending.
+- External symbolic link containment testing was skipped.
+- Token and credit savings have not been independently established.
+- Arbitrary comparative metrics, comprehensive provenance, and explicit retry relationships remain deferred.
+
+
+
 ## 0.1.0 - Unreleased
 
 ### Added

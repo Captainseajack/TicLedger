@@ -131,6 +131,7 @@ class TestEndToEnd(unittest.TestCase):
         return subprocess.run(
             [
                 sys.executable,
+                "-B",
                 str(REPORT_SCRIPT),
                 str(self.root),
                 "--format",

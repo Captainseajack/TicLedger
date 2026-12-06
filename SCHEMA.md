@@ -1,9 +1,11 @@
 
-# ExperimentLedger Input Schema
+# ExperimentLedger Data Contract
 
-Version: 1
+Input schema: 1
 
-Status: Provisional
+Output schema: 2
+
+Status: Provisional, pending producer integration agreement.
 
 ## Record organization
 
@@ -11,21 +13,21 @@ Each experimental attempt is represented by a UTF-8 JSON file named `result.json
 
 A results directory may contain multiple attempts in separate subdirectories.
 
-Each attempt must have a unique run identifier within the analyzed collection.
+Run identifiers must be unique within the entire analyzed collection.
 
-## Required fields
+## Required input fields
 
 | Field | Type | Description |
 |---|---|---|
 | schema | Integer | Must equal 1 |
 | run_id | String | Unique experimental attempt identifier |
 | recipe | String | Experimental procedure identifier |
-| comparison_key | String | Identifier representing comparable experimental conditions |
+| comparison_key | String | Opaque identifier representing compatible experimental conditions |
 | treatment | String | Experimental variant or implementation |
 | execution | String | Execution outcome |
 | evidence | String | Evidence completeness |
 
-Required strings must be nonempty and printable.
+Required strings must be nonblank and printable.
 
 ## Execution states
 
@@ -42,37 +44,33 @@ Execution status describes program execution, not scientific success.
 - complete
 - partial
 
-Evidence completeness is supplied by the experiment producer.
+Evidence completeness is supplied by the producer.
 
-## Optional fields
+## Optional input fields
 
 ### batches
 
 An array of measurement objects.
 
-Each object contains:
-
 | Field | Type | Constraint |
 |---|---|---|
 | phase | String | warmup or measured |
-| steps | Integer | Nonnegative |
+| steps | Integer | Nonnegative and within supported numerical range |
 | elapsed_ms | Number | Finite and greater than zero |
 
-Throughput is calculated using only measured batches.
+Throughput equals total measured steps divided by total measured duration in seconds.
 
-Total measured steps are divided by total measured duration in seconds.
+Warmup measurements are excluded.
 
 ### render_frame_ms
 
-An array of finite, positive frame durations expressed in milliseconds.
+An array of finite, positive frame durations in milliseconds.
 
 The 95th percentile is calculated using the nearest-rank method.
 
 ### gates
 
 An array of numerical acceptance criteria.
-
-Each object contains:
 
 | Field | Type | Description |
 |---|---|---|
@@ -82,9 +80,63 @@ Each object contains:
 | operator | String | <= or >= |
 | limit | Number | Acceptance threshold |
 
-Both value and limit must be finite numbers.
+Names and units must be nonblank and printable.
 
-The observed value is evaluated against the limit using the supplied operator.
+Values and limits must be finite JSON numbers.
+
+The observed value is compared with the limit using the supplied operator.
+
+### reason
+
+An optional nonblank, printable string describing the recorded outcome.
+
+Example:
+
+    "reason": "Private-memory growth forecast"
+
+Reasons are supplied by the producer rather than inferred from performance data.
+
+For unsuccessful attempts, producers should provide a concise recorded cause whenever available.
+
+### artifacts
+
+An optional array of evidence-reference objects.
+
+| Field | Type | Description |
+|---|---|---|
+| kind | String | Evidence category |
+| path | String | Relative evidence file path |
+
+Example:
+
+    "artifacts": [
+        {
+            "kind": "outcome",
+            "path": "outcome.txt"
+        },
+        {
+            "kind": "telemetry",
+            "path": "logs/sensors.jsonl"
+        }
+    ]
+
+Artifact categories are extensible and are not restricted to a predefined enumeration.
+
+Input paths are relative to the directory containing the attempt's result.json.
+
+Use forward-slash separators.
+
+Absolute paths, parent-directory traversal, backslashes, and prohibited path characters are rejected.
+
+Resolved targets must remain within the results collection root.
+
+Existing targets must be regular files.
+
+Missing targets are reported as unavailable and warrant review.
+
+ExperimentLedger checks artifact availability but does not open or interpret referenced files.
+
+These checks are intended for trusted local collections. Hostile filesystems, concurrent modification, and all platform-specific filesystem behaviors have not been qualified.
 
 ## Missing measurements
 
@@ -94,73 +146,133 @@ Missing measurements must not be represented as zero.
 
 Null values are not supported inside measurement arrays or as gate measurements.
 
-Unavailable calculated metrics are represented as null in JSON reports.
+Unavailable calculated metrics are represented as null in structured reports and NA in compact reports.
+
+## Numerical semantics
+
+Scientific gate values and limits are read directly from JSON numerical literals using exact decimal representations.
+
+Gate comparisons do not use binary floating-point rounding.
+
+Performance measurements and comparative statistics use ordinary floating-point arithmetic.
+
+Nonfinite values, detected overflow, and nonzero decimal inputs that underflow to zero during floating-point conversion are rejected.
+
+Exact decimal comparisons cannot recover precision lost before an input record was produced.
 
 ## Comparison rules
 
-Only attempts sharing the same recipe and comparison key are grouped together.
+Attempts are grouped by recipe and comparison key.
 
-Treatments identify alternative experimental conditions within each group.
+Treatments identify experimental variants within each group.
 
-Only completed attempts with complete evidence contribute to comparative statistics.
+Only completed attempts with complete evidence are eligible for comparative performance statistics.
 
-The producer is responsible for ensuring that comparison keys correctly represent compatible conditions.
+Eligible attempts may nevertheless lack some or all performance measurements.
+
+Each metric has its own sample count.
+
+Scientific failure does not automatically exclude an otherwise eligible timing measurement.
+
+Missing artifact references warrant review but do not automatically change producer-supplied execution or evidence states.
+
+Treatment summaries use medians.
+
+Percentage changes require an available, nonzero reference measurement and an available candidate measurement.
+
+The producer is responsible for establishing compatible experimental conditions.
 
 ExperimentLedger does not independently establish physical, scientific, or environmental equivalence.
 
 ## Scientific verdicts
 
-The reporting system distinguishes three verdicts:
+Three verdicts are supported:
 
 - recorded_gates_pass
 - outside_tolerance
 - unknown
 
-A completed attempt with complete evidence and at least one recorded gate receives recorded_gates_pass when all recorded gates pass.
-
 Any recorded failed gate produces outside_tolerance.
+
+A completed attempt with complete evidence and at least one recorded gate receives recorded_gates_pass when all recorded gates pass.
 
 Other cases produce unknown.
 
-These verdicts describe available evidence, not the validity of an entire scientific theory or experiment.
+Scientific verdicts describe recorded evidence rather than the validity of an entire scientific theory or experiment.
 
-## Numerical semantics
+## Review requirements
 
-Scientific gate values and limits are read directly
-from JSON numerical literals using exact decimal
-representations.
+Attempts warrant review when they contain:
 
-Gate comparisons do not use binary floating-point
-rounding.
+- Unsuccessful execution.
+- Partial evidence.
+- Failed scientific gates.
+- Missing referenced artifacts.
 
-Throughput, frame durations, and comparative
-performance statistics use ordinary floating-point
-arithmetic.
+Unavailable optional measurements do not independently constitute failures.
 
-Nonfinite values, detected overflow, and nonzero
-floating-point inputs that underflow to zero are
-rejected.
+## Structured output contract
 
-Scientific gate measurements must be JSON numbers
-in input records.
+JSON reports use report_schema version 2.
 
-Output schema version 2 represents scientific gate
-values and limits as decimal strings to preserve
-their precision during serialization and subsequent
-consumption.
+The top-level report contains:
 
-## Output contract
-
-JSON reports currently use report_schema version 2.
-
-The report contains:
-
+- report_schema
 - summary
 - attempts
 - comparisons
 - review
 
-The output contract remains provisional during initial development.
+Individual attempts include:
+
+- Identity and grouping fields.
+- Execution and evidence states.
+- Calculated performance measurements.
+- Scientific gates and verdicts.
+- Outcome reason.
+- Artifact references.
+- Comparison eligibility.
+- Unavailable measurements.
+- Review issues and status.
+
+Gate values and limits are serialized as decimal strings to preserve their precision.
+
+An absent outcome reason is represented as null.
+
+Artifact references contain kind, path, and available fields.
+
+Output artifact paths are relative to the results collection root, rather than the individual attempt directory.
+
+Output schema 2 changes the gate value and limit types from JSON numbers to decimal strings.
+
+## Targeted inspection
+
+The --run argument selects an attempt by its exact run identifier.
+
+Targeted inspection supports text and JSON output.
+
+The entire collection is validated before selection.
+
+Targeted JSON reports retain the ordinary report structure, contain only the selected attempt, and have an empty comparisons array.
+
+They additionally contain:
+
+    "scope": {
+        "type": "attempt",
+        "run_id": "experiment-003"
+    }
+
+## Compact output
+
+Compact reports are derived from the same authoritative report model as other formats.
+
+They prioritize comparative statistics, sample counts, failed gates, recovery information, and missing evidence.
+
+Compact numerical performance values may be rounded for presentation. Scientific gate values retain their decimal precision.
+
+Compact output is intended for interpretation, not as a stable machine-parsing interface.
+
+Use JSON output for structured programmatic consumption.
 
 ## Exit codes
 
@@ -168,7 +280,9 @@ The output contract remains provisional during initial development.
 - 1: Handled input or processing failure.
 - 2: Invalid command-line arguments.
 
-Failed scientific acceptance criteria do not themselves cause a nonzero exit code.
+Failed scientific gates and unsuccessful experimental attempts do not themselves cause a nonzero exit code.
+
+An unknown requested run identifier produces exit code 1.
 
 ## Validation behavior
 
@@ -176,10 +290,37 @@ Unsupported schemas, duplicate JSON keys, invalid required fields, nonfinite mea
 
 Invalid records cause report generation to abort.
 
-The utility does not execute commands contained in experiment records.
+ExperimentLedger does not execute commands contained in input records.
+
+Producers should publish complete result records atomically and preserve original evidence independently.
+
+## Responsibilities
+
+The producer owns:
+
+- Measurement collection.
+- Experimental compatibility.
+- Evidence completeness.
+- Recorded outcome causes.
+- Provenance.
+- Retry policy.
+- Publication of normalized records.
+
+ExperimentLedger owns:
+
+- Input validation.
+- Supported numerical calculations.
+- Descriptive comparisons.
+- Scientific gate evaluation.
+- Evidence-reference validation.
+- Report generation.
 
 ## Versioning
 
-Future incompatible input changes require a new schema version.
+Existing version 1 input records remain supported.
 
-This specification describes the initial implementation and remains subject to independent qualification.
+The optional reason and artifacts fields are additive input extensions.
+
+Incompatible changes require an appropriate schema version increment.
+
+The contract remains provisional until producer integration has been qualified.

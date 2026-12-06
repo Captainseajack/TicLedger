@@ -1,9 +1,9 @@
 
 # ExperimentLedger
 
-A lightweight, dependency-free command-line utility for analyzing computational experiments, comparing performance, evaluating acceptance criteria, and identifying unresolved experimental findings.
+A lightweight, dependency-free command-line utility for analyzing computational experiments, evaluating scientific acceptance criteria, and recovering experimental findings efficiently.
 
-ExperimentLedger is designed for software developers, computational researchers, and AI-assisted development workflows.
+Designed for software developers, computational researchers, and AI-assisted development workflows.
 
 ## Motivation
 
@@ -11,60 +11,76 @@ Successful program execution does not necessarily establish successful experimen
 
 A simulation may complete while violating conservation requirements. An optimization may improve throughput while reducing accuracy. An interrupted benchmark may contain misleading performance measurements.
 
-ExperimentLedger keeps execution status, evidence completeness, performance measurements, and scientific acceptance criteria separate.
+ExperimentLedger separates execution status, evidence completeness, performance measurements, and scientific verdicts.
+
+Its reporting system supports progressive disclosure: begin with a compact summary, inspect individual attempts when necessary, and consult original evidence only when required.
 
 ## Features
 
 - Recursive discovery of JSON experiment records.
-- Versioned input validation.
+- Versioned input and output contracts.
 - Weighted throughput calculations.
 - Nearest-rank 95th-percentile frame durations.
-- Median performance across experimental replicates.
+- Median replicate statistics.
 - Compatibility-aware experiment comparisons.
-- Configurable reference treatments.
-- Numerical acceptance criteria.
-- Identification of incomplete and unsuccessful attempts.
-- Scientific verdict and review summaries.
+- Exact decimal scientific gate comparisons.
+- Outcome reason preservation.
+- Multiple evidence references per attempt.
+- Missing artifact detection.
+- Scientific verdicts and outstanding issue summaries.
+- Context-efficient compact reports.
+- Targeted inspection by unique run identifier.
 - Plain text, Markdown, and JSON output.
-- Defensive JSON parsing and numerical validation.
-- Python standard-library implementation.
+- Defensive input parsing and numerical validation.
 - No external dependencies or network services.
 
 ## Requirements
 
-Python 3.13 was used for initial development and testing on Windows 11.
+Python 3.13 was used for development and testing on Windows 11.
 
 Other Python versions and operating systems have not yet been formally qualified.
 
-## License
-
-ExperimentLedger is released under the MIT License.
-
-See [LICENSE](LICENSE) for details.
-
-## Usage
+## Quick start
 
 From the project directory:
 
-    python report.py examples
-
-Generate a Markdown report:
-
-    python report.py examples --format markdown
-
-Generate a structured JSON report:
-
-    python report.py examples --format json
-
-Select an alternative reference treatment:
-
-    python report.py examples --baseline candidate
-
-Display available arguments:
-
-    python report.py --help
+    python -B report.py examples --format compact
 
 Replace `examples` with any directory containing compatible experiment records.
+
+## Reporting workflow
+
+| Command | Purpose |
+|---|---|
+| --format compact | Routine experimental summaries |
+| --run RUN_ID | Inspect one attempt |
+| --format text | Detailed terminal output |
+| --format markdown | Human-readable collection report |
+| --format json | Complete structured report |
+
+### Routine analysis
+
+    python -B report.py examples --format compact
+
+### Investigate an individual attempt
+
+    python -B report.py examples --run experiment-003
+
+### Retrieve structured attempt details
+
+    python -B report.py examples --run experiment-003 --format json
+
+### Generate a complete report
+
+    python -B report.py examples --format markdown
+
+### Select a reference treatment
+
+    python -B report.py examples --baseline candidate --format compact
+
+### Display available arguments
+
+    python -B report.py --help
 
 ## Input format
 
@@ -72,38 +88,21 @@ ExperimentLedger recursively discovers files named `result.json`.
 
 Each file represents one experimental attempt.
 
-Example:
-
-    {
-        "schema": 1,
-        "run_id": "experiment-001",
-        "recipe": "performance-test",
-        "comparison_key": "fixture-a",
-        "treatment": "baseline",
-        "execution": "completed",
-        "evidence": "complete",
-        "batches": [
-            {
-                "phase": "measured",
-                "steps": 128,
-                "elapsed_ms": 1000
-            }
-        ]
-    }
-
-See [SCHEMA.md](SCHEMA.md) for the input contract.
+See [SCHEMA.md](SCHEMA.md) for the complete input contract, numerical semantics, evidence-reference conventions, and output contract.
 
 ## Comparison methodology
 
 Experiments are grouped by recipe and comparison key.
 
-Only completed attempts with complete evidence contribute to comparative performance statistics.
+Only completed attempts with complete evidence are eligible for comparative performance statistics.
+
+Eligibility is a status filter, not a guarantee that measurements are available or that scientific criteria have passed.
 
 Throughput is calculated from total measured steps divided by total measured duration. Warmup batches are excluded.
 
 Frame duration percentiles are calculated independently for each attempt before replicate statistics are calculated.
 
-Treatment summaries use medians rather than selecting the best-performing attempt.
+Treatment summaries use medians and report individual metric sample counts.
 
 Comparisons are descriptive and do not establish statistical significance.
 
@@ -111,19 +110,43 @@ Comparisons are descriptive and do not establish statistical significance.
 
 Execution status, evidence completeness, and scientific verdicts are independent.
 
-An experiment may execute successfully while failing a scientific or engineering acceptance criterion.
+Scientific gate values and limits are compared using exact decimal representations of the supplied JSON numbers.
 
 Missing measurements are represented as unavailable rather than zero.
 
-Markdown and JSON reports identify recorded scientific verdicts and attempts requiring review.
+Missing referenced artifacts warrant review but do not automatically invalidate otherwise available measurements.
+
+## Context economy
+
+Compact reports prioritize comparative results, sample counts, scientific failures, unsuccessful attempts, missing measurements, and recovery information.
+
+A three-attempt synthetic investigation produced:
+
+| Format | Lines | UTF-8 bytes |
+|---|---:|---:|
+| Compact | 13 | 683 |
+| Text | 77 | 1990 |
+| Markdown | 80 | 1967 |
+| JSON | 179 | 4363 |
+
+Measurements use normalized line endings.
+
+Compact output was approximately 65% smaller than Markdown and 84% smaller than JSON for this fixture.
+
+These measurements do not establish equivalent AI token or credit savings.
+
+Report length varies with the number and complexity of experimental findings.
 
 ## Testing
 
-Run the complete automated test suite:
+    python -B -m unittest discover -s tests -v
 
-    python -m unittest discover -s tests -v
+The v0.2 development milestone recorded:
 
-The initial development milestone passed 65 automated tests, covering numerical analysis, validation, comparison logic, command-line behavior, reporting, defensive parsing, and end-to-end workflows.
+- 97 automated tests.
+- 96 passed.
+- 1 skipped because symbolic link creation was unavailable.
+- 0 failures.
 
 ## Project origins
 
@@ -134,19 +157,31 @@ It has no dependency on either simulation and can analyze compatible experimenta
 ## Current limitations
 
 - Input producers must supply compatible JSON records.
-- Comparison keys must correctly represent experimental compatibility.
+- Comparison keys and evidence completeness depend on producer accuracy.
 - Comparative statistics currently focus on throughput and frame duration.
-- Arbitrary numerical acceptance criteria are supported, but arbitrary comparative metrics are not yet implemented.
+- Arbitrary comparative metrics are not yet implemented.
+- Performance statistics use approximate floating-point arithmetic.
+- Exact gate comparisons cannot recover precision lost by the producer.
 - Invalid input records cause report generation to abort.
-- Explicit retry tracking and raw artifact references are not yet implemented.
-- Full recovery summaries are currently available in Markdown and JSON.
-- Security hardening is preliminary and is not a comprehensive security audit.
-- Real-world integration and development-efficiency improvements remain unqualified.
+- Targeted inspection validates the entire collection before selecting an attempt.
+- Explicit retry relationships and comprehensive provenance tracking are deferred.
+- Referenced artifacts are not opened or interpreted.
+- Filesystem protection is preliminary and not a comprehensive security audit.
+- Use is currently intended for trusted local experimental records.
+- Broader platform compatibility remains unqualified.
 
 ## Development status
 
-Version 0.1.0 development prototype.
+Version 0.2.0 development prototype.
 
-The core implementation has passed its initial automated test suite. Independent evaluation and production integration remain pending.
+Version 0.1 received conditional independent qualification using historical Particut evidence.
+
+Version 0.2 addresses the identified recovery, numerical precision, and report verbosity deficiencies. Independent requalification and producer integration remain pending.
 
 See [CHANGELOG.md](CHANGELOG.md) for development history.
+
+## License
+
+ExperimentLedger is released under the MIT License.
+
+See [LICENSE](LICENSE) for details.
