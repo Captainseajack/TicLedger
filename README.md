@@ -36,6 +36,12 @@ Python 3.13 was used for initial development and testing on Windows 11.
 
 Other Python versions and operating systems have not yet been formally qualified.
 
+## License
+
+ExperimentLedger is released under the MIT License.
+
+See [LICENSE](LICENSE) for details.
+
 ## Usage
 
 From the project directory:
