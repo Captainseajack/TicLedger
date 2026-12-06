@@ -1,0 +1,32 @@
+
+{
+    "schema": 1,
+    "run_id": "experiment-001",
+    "recipe": "throughput-test",
+    "comparison_key": "fixture-a",
+    "treatment": "baseline",
+    "execution": "completed",
+    "evidence": "complete",
+    "batches": [
+        {
+            "phase": "warmup",
+            "steps": 64,
+            "elapsed_ms": 800
+        },
+        {
+            "phase": "measured",
+            "steps": 128,
+            "elapsed_ms": 1000
+        }
+    ],
+    "render_frame_ms": [8, 9, 10, 20],
+    "gates": [
+        {
+            "name": "trajectory_error",
+            "value": 2.184,
+            "unit": "world lengths",
+            "operator": "<=",
+            "limit": 0.1
+        }
+    ]
+}
