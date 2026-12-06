@@ -149,7 +149,7 @@ class TestPrecision(unittest.TestCase):
             "0.1"
         )
 
-        for output_format in ["text", "markdown", "json"]:
+        for output_format in ["text", "markdown", "json", "compact"]:
             with self.subTest(output_format=output_format):
                 status, output, errors = self.run_report(
                     output_format

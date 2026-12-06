@@ -9,6 +9,7 @@ from validation import gate_number
 from validation import validate_result, load_json, is_finite_number
 from assessment import assess_attempt
 from evidence import resolve_artifacts
+from compact import render_compact
 
 
 def checked_metric(value):
@@ -636,7 +637,7 @@ def main(argv=None):
 
     parser.add_argument(
         "--format",
-        choices=["text", "markdown", "json"],
+        choices=["text", "markdown", "json", "compact"],
         default="text",
         help="Report output format"
     )
@@ -654,14 +655,13 @@ def main(argv=None):
         report = build_report(results, comparisons)
 
         if args.format == "json":
-            print(json.dumps(
-                report,
-                indent=2,
-                allow_nan=False
-            ))
+            print(json.dumps(report, indent=2, allow_nan=False))
 
         elif args.format == "markdown":
             print(render_markdown(report))
+
+        elif args.format == "compact":
+            print(render_compact(report))
 
         else:
             for attempt in report["attempts"]:

@@ -240,13 +240,63 @@ class TestEndToEnd(unittest.TestCase):
         ]:
             self.assertIn(expected, output)
 
+    def test_compact_investigation(self):
+        process = self.run_report("compact")
+
+        self.assertEqual(
+            process.returncode, 0, process.stderr
+        )
+
+        output = process.stdout
+
+        for expected in [
+            "9 attempts:",
+            "5 completed",
+            "1 intervened",
+            "1 interrupted",
+            "1 refused",
+            "1 failed",
+            "Review: 5",
+            "partial evidence: 4",
+            "baseline [2/2]",
+            "candidate [2/6]",
+            "TPS 140",
+            "delta=+27.27%",
+            "delta=-22.73%",
+            "001: FAIL trajectory_error",
+            "008: FAIL trajectory_error",
+            "005: Execution status: intervened",
+            "006: Execution status: interrupted",
+            "007: Execution status: refused",
+            "Reason not recorded",
+            "Comparison unavailable: reference absent"
+        ]:
+            self.assertIn(expected, output)
+
+    def test_compact_output_smaller_than_full_reports(self):
+        compact = self.run_report("compact")
+        markdown = self.run_report("markdown")
+        structured = self.run_report("json")
+
+        for process in [compact, markdown, structured]:
+            self.assertEqual(
+                process.returncode, 0, process.stderr
+            )
+
+        compact_size = len(compact.stdout.encode("utf-8"))
+        markdown_size = len(markdown.stdout.encode("utf-8"))
+        json_size = len(structured.stdout.encode("utf-8"))
+
+        self.assertLess(compact_size, markdown_size)
+        self.assertLess(compact_size, json_size)
+
     def test_source_files_unchanged(self):
         before = {
             file: file.read_bytes()
             for file in self.root.rglob("result.json")
         }
 
-        for output_format in ["text", "markdown", "json"]:
+        for output_format in ["text", "markdown", "json", "compact"]:
             process = self.run_report(output_format)
 
             self.assertEqual(

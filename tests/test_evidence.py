@@ -199,6 +199,46 @@ class TestEvidence(unittest.TestCase):
             "outside the results directory"
         ):
             load_results(self.root)
+    
+    def test_compact_preserves_recovery_information(self):
+        output = self.run_report("compact")
+
+        for expected in [
+            "Execution status: intervened",
+            "Private-memory growth forecast",
+            "attempt-001/outcome.txt",
+            "attempt-001/sensors.jsonl [missing]",
+            "unavailable: throughput"
+        ]:
+            self.assertIn(expected, output)
+
+        self.assertNotIn(
+            "RAW_EVIDENCE_CONTENT",
+            output
+        )
+
+    def test_missing_artifact_requires_review(self):
+        self.result["execution"] = "completed"
+        self.result["evidence"] = "complete"
+
+        report = json.loads(self.run_report("json"))
+        attempt = report["attempts"][0]
+
+        self.assertTrue(attempt["requires_review"])
+
+        self.assertIn(
+            "Missing artifact: attempt-001/sensors.jsonl",
+            attempt["issues"]
+        )
+
+    def test_compact_missing_reference(self):
+        output = self.run_report("compact")
+
+        self.assertIn(
+            "Comparison unavailable: reference absent",
+            output
+        )
+
 
 
 if __name__ == "__main__":

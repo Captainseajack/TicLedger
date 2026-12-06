@@ -17,6 +17,12 @@ def assess_attempt(attempt):
 
     if attempt["evidence"] != "complete":
         issues.append("Evidence is incomplete")
+    
+    for artifact in attempt.get("artifacts", []):
+        if artifact.get("available") is False:
+            issues.append(
+                f"Missing artifact: {artifact['path']}"
+            )
 
     if attempt["tps"] is None:
         unavailable.append("throughput")
